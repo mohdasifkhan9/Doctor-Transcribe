@@ -469,6 +469,11 @@ class APITester:
         test_results['ai_clinical_record'] = self.test_ai_clinical_record()
         test_results['ai_smart_prescription'] = self.test_ai_smart_prescription()
         
+        # NEW: Advanced AI endpoints
+        test_results['ai_analyze_emotions'] = self.test_ai_analyze_emotions()
+        test_results['ai_detect_language'] = self.test_ai_detect_language()
+        test_results['ai_identify_speakers'] = self.test_ai_identify_speakers()
+        
         return test_results
 
 def main():
