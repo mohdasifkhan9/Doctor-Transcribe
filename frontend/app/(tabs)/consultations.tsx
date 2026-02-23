@@ -1,8 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, FontSizes, Radius, Shadows } from '../../src/utils/theme';
 import { apiFetch } from '../../src/utils/api';
@@ -21,7 +20,7 @@ export default function ConsultationsScreen() {
     finally { setLoading(false); setRefreshing(false); }
   };
 
-  useFocusEffect(useCallback(() => { fetchConsultations(); }, []));
+  useEffect(() => { fetchConsultations(); }, []);
 
   const renderItem = ({ item }: any) => (
     <TouchableOpacity
