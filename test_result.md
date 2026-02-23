@@ -426,16 +426,9 @@ metadata:
 
 test_plan:
   current_focus:
-    - "User Authentication (Register/Login)"
-    - "Patient CRUD Operations"
-    - "Consultation Management"
-    - "Dashboard Statistics API"
-    - "AI Clinical Record Generation"
-    - "Smart Prescription Analysis"
-    - "Advanced AI Emotion Analysis"
-    - "Advanced AI Language Detection"
-    - "Advanced AI Speaker Identification"
-  stuck_tasks: []
+    - "New Consultation Flow"
+  stuck_tasks: 
+    - "New Consultation Flow"
   test_all: false
   test_priority: "high_first"
 
