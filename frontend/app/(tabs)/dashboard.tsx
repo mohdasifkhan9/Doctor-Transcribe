@@ -1,8 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, FontSizes, Radius, Shadows } from '../../src/utils/theme';
 import { apiFetch, getUserData } from '../../src/utils/api';
@@ -31,7 +30,7 @@ export default function DashboardScreen() {
     }
   };
 
-  useFocusEffect(useCallback(() => { fetchData(); }, []));
+  useEffect(() => { fetchData(); }, []);
 
   const onRefresh = () => { setRefreshing(true); fetchData(); };
 
