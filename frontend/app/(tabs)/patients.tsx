@@ -103,7 +103,7 @@ export default function PatientsScreen() {
           testID="search-patients-input"
           style={styles.searchInput}
           value={search}
-          onChangeText={setSearch}
+          onChangeText={handleSearch}
           placeholder="Search patients..."
           placeholderTextColor={Colors.text.tertiary}
         />
@@ -113,11 +113,14 @@ export default function PatientsScreen() {
         <ActivityIndicator size="large" color={Colors.primary.main} style={{ marginTop: 50 }} />
       ) : (
         <FlatList
-          data={filtered}
+          data={patients}
           renderItem={renderPatient}
           keyExtractor={item => item.patient_id}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchPatients(); }} tintColor={Colors.primary.main} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setPage(1); fetchPatients(1, search); }} tintColor={Colors.primary.main} />}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: 20 }} color={Colors.primary.main} /> : null}
           ListEmptyComponent={
             <View style={styles.empty}>
               <Ionicons name="people-outline" size={48} color={Colors.text.tertiary} />
