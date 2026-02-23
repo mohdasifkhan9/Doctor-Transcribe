@@ -11,16 +11,45 @@ export default function ConsultationsScreen() {
   const [consultations, setConsultations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const fetchConsultations = async () => {
+  const fetchConsultations = async (pageNum: number = 1) => {
     try {
-      const res = await apiFetch('/api/consultations');
-      if (res.ok) setConsultations(await res.json());
+      const res = await apiFetch(`/api/consultations?page=${pageNum}&limit=20`);
+      if (res.ok) {
+        const data = await res.json();
+        // Handle both old array format and new paginated format
+        const consultList = Array.isArray(data) ? data : (data.data || []);
+        const pagination = data.pagination;
+        
+        if (pageNum === 1) {
+          setConsultations(consultList);
+        } else {
+          setConsultations(prev => [...prev, ...consultList]);
+        }
+        
+        if (pagination) {
+          setHasMore(pageNum < pagination.pages);
+        } else {
+          setHasMore(false);
+        }
+      }
     } catch (e) { console.error(e); }
-    finally { setLoading(false); setRefreshing(false); }
+    finally { setLoading(false); setRefreshing(false); setLoadingMore(false); }
   };
 
   useEffect(() => { fetchConsultations(); }, []);
+
+  const loadMore = () => {
+    if (!loadingMore && hasMore) {
+      setLoadingMore(true);
+      const nextPage = page + 1;
+      setPage(nextPage);
+      fetchConsultations(nextPage);
+    }
+  };
 
   const renderItem = ({ item }: any) => (
     <TouchableOpacity
@@ -44,11 +73,6 @@ export default function ConsultationsScreen() {
       {item.clinical_record?.chief_complaint && (
         <Text style={styles.cardComplaint} numberOfLines={2}>
           Chief Complaint: {item.clinical_record.chief_complaint}
-        </Text>
-      )}
-      {item.transcript && (
-        <Text style={styles.cardTranscript} numberOfLines={1}>
-          Transcript: {item.transcript.substring(0, 80)}...
         </Text>
       )}
       <View style={styles.cardFooter}>
