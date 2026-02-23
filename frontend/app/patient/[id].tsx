@@ -20,7 +20,11 @@ export default function PatientDetailScreen() {
         apiFetch(`/api/consultations?patient_id=${id}`),
       ]);
       if (pRes.ok) setPatient(await pRes.json());
-      if (cRes.ok) setConsultations(await cRes.json());
+      if (cRes.ok) {
+        const data = await cRes.json();
+        // Handle both old array format and new paginated format
+        setConsultations(Array.isArray(data) ? data : (data.data || []));
+      }
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
   };
