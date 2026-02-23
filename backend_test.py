@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""
+Comprehensive Backend API Testing for MediScribe AI
+Tests all backend endpoints with proper authentication flow
+"""
+
+import requests
+import json
+import sys
+from datetime import datetime
+
+# Use the external URL from frontend .env
+BASE_URL = "https://doctor-link-1.preview.emergentagent.com/api"
+
+class APITester:
+    def __init__(self):
+        self.token = None
+        self.patient_id = None
+        self.consultation_id = None
+        self.session = requests.Session()
+        self.session.headers.update({
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        })
+        
+    def log(self, message):
+        print(f"[{datetime.now().strftime('%H:%M:%S')}] {message}")
+        
+    def test_endpoint(self, method, endpoint, data=None, expected_status=200, description=""):
+        url = f"{BASE_URL}{endpoint}"
+        self.log(f"Testing {method} {endpoint} - {description}")
+        
+        try:
+            if method.upper() == 'GET':
+                response = self.session.get(url)
+            elif method.upper() == 'POST':
+                response = self.session.post(url, json=data)
+            elif method.upper() == 'PUT':
+                response = self.session.put(url, json=data)
+            else:
+                self.log(f"❌ Unsupported method: {method}")
+                return False
+                
+            self.log(f"   Status: {response.status_code}")
+            
+            if response.status_code != expected_status:
+                self.log(f"❌ Expected {expected_status}, got {response.status_code}")
+                self.log(f"   Response: {response.text[:200]}...")
+                return False
+                
+            try:
+                response_data = response.json()
+                self.log(f"✅ Success - Response keys: {list(response_data.keys()) if isinstance(response_data, dict) else type(response_data)}")
+                return response_data
+            except:
+                self.log(f"✅ Success - Non-JSON response: {response.text[:100]}")
+                return True
+                
+        except requests.exceptions.RequestException as e:
+            self.log(f"❌ Network error: {str(e)}")
+            return False
+        except Exception as e:
+            self.log(f"❌ Error: {str(e)}")
+            return False
+    
+    def set_auth_header(self, token):
+        """Set Authorization header for authenticated requests"""
+        self.session.headers.update({
+            'Authorization': f'Bearer {token}'
+        })
+        self.token = token
+        
+    def test_auth_flow(self):
+        """Test authentication endpoints"""
+        self.log("\n=== TESTING AUTHENTICATION FLOW ===")
+        
+        # Test login with provided credentials
+        login_data = {
+            "email": "doctor@test.com",
+            "password": "test123"
+        }
+        
+        result = self.test_endpoint('POST', '/auth/login', login_data, 200, "Login with test credentials")
+        if not result:
+            # Try to register the user first
+            self.log("Login failed, attempting to register user...")
+            register_data = {
+                "email": "doctor@test.com", 
+                "password": "test123",
+                "name": "Dr. Test User",
+                "role": "doctor",
+                "specialty": "General Medicine"
+            }
+            
+            register_result = self.test_endpoint('POST', '/auth/register', register_data, 200, "Register new user")
+            if register_result and 'token' in register_result:
+                self.set_auth_header(register_result['token'])
+                return True
+            else:
+                return False
+        else:
+            if 'token' in result:
+                self.set_auth_header(result['token'])
+                return True
+            return False
+    
+    def test_user_info(self):
+        """Test getting current user info"""
+        self.log("\n=== TESTING USER INFO ===")
+        result = self.test_endpoint('GET', '/auth/me', None, 200, "Get current user info")
+        return bool(result)
+    
+    def test_dashboard(self):
+        """Test dashboard statistics"""
+        self.log("\n=== TESTING DASHBOARD ===")
+        result = self.test_endpoint('GET', '/dashboard/stats', None, 200, "Get dashboard statistics")
+        return bool(result)
+    
+    def test_patient_management(self):
+        """Test patient CRUD operations"""
+        self.log("\n=== TESTING PATIENT MANAGEMENT ===")
+        
+        # List patients (should work even if empty)
+        list_result = self.test_endpoint('GET', '/patients', None, 200, "List all patients")
+        if not list_result:
+            return False
+            
+        # Create a new patient
+        patient_data = {
+            "name": "Sarah Johnson",
+            "age": 32,
+            "gender": "Female",
+            "phone": "+91 9876543210",
+            "blood_group": "A+",
+            "allergies": ["Aspirin", "Penicillin"]
+        }
+        
+        create_result = self.test_endpoint('POST', '/patients', patient_data, 200, "Create new patient")
+        if not create_result or not isinstance(create_result, dict):
+            return False
+            
+        # Extract patient_id for future tests
+        self.patient_id = create_result.get('patient_id')
+        if not self.patient_id:
+            self.log("❌ No patient_id in response")
+            return False
+            
+        # Get specific patient
+        get_result = self.test_endpoint('GET', f'/patients/{self.patient_id}', None, 200, "Get patient details")
+        return bool(get_result)
+    
+    def test_consultation_management(self):
+        """Test consultation CRUD operations"""
+        self.log("\n=== TESTING CONSULTATION MANAGEMENT ===")
+        
+        if not self.patient_id:
+            self.log("❌ No patient_id available for consultation test")
+            return False
+            
+        # List consultations (should work even if empty)
+        list_result = self.test_endpoint('GET', '/consultations', None, 200, "List all consultations")
+        if not list_result:
+            return False
+            
+        # Create a new consultation
+        consultation_data = {
+            "patient_id": self.patient_id,
+            "language": "en",
+            "consent_given": True
+        }
+        
+        create_result = self.test_endpoint('POST', '/consultations', consultation_data, 200, "Create new consultation")
+        if not create_result or not isinstance(create_result, dict):
+            return False
+            
+        # Extract consultation_id for future tests
+        self.consultation_id = create_result.get('consultation_id')
+        if not self.consultation_id:
+            self.log("❌ No consultation_id in response")
+            return False
+            
+        # Get specific consultation
+        get_result = self.test_endpoint('GET', f'/consultations/{self.consultation_id}', None, 200, "Get consultation details")
+        return bool(get_result)
+    
+    def test_ai_clinical_record(self):
+        """Test AI clinical record generation"""
+        self.log("\n=== TESTING AI CLINICAL RECORD GENERATION ===")
+        
+        clinical_data = {
+            "transcript": "Patient complains of headache and fever for 2 days. Has taken paracetamol but no relief. Temperature is 101°F. Blood pressure is normal. Patient feels tired and has body aches. No nausea or vomiting. Appetite is reduced.",
+            "language": "en",
+            "patient_info": {
+                "name": "Sarah Johnson",
+                "age": 32,
+                "gender": "Female",
+                "allergies": ["Aspirin", "Penicillin"]
+            }
+        }
+        
+        result = self.test_endpoint('POST', '/ai/generate-clinical-record', clinical_data, 200, "Generate clinical record from transcript")
+        
+        if result and isinstance(result, dict) and 'clinical_record' in result:
+            clinical_record = result['clinical_record']
+            expected_fields = ['chief_complaint', 'diagnosis', 'differential_diagnoses', 'severity', 'red_flags']
+            missing_fields = [field for field in expected_fields if field not in clinical_record]
+            
+            if missing_fields:
+                self.log(f"❌ Missing expected fields in clinical record: {missing_fields}")
+                return False
+            else:
+                self.log(f"✅ Clinical record contains all expected fields")
+                return True
+        
+        return False
+    
+    def test_ai_smart_prescription(self):
+        """Test AI smart prescription analysis"""
+        self.log("\n=== TESTING AI SMART PRESCRIPTION ANALYSIS ===")
+        
+        prescription_data = {
+            "medications": [
+                {
+                    "medication": "Paracetamol",
+                    "dosage": "500mg",
+                    "frequency": "TDS",
+                    "duration": "3 days"
+                },
+                {
+                    "medication": "Ibuprofen",
+                    "dosage": "400mg", 
+                    "frequency": "BDS",
+                    "duration": "5 days"
+                }
+            ],
+            "patient_info": {
+                "name": "Sarah Johnson",
+                "age": 32,
+                "gender": "Female",
+                "weight": 65,
+                "allergies": ["Aspirin", "Penicillin"]
+            }
+        }
+        
+        result = self.test_endpoint('POST', '/ai/smart-prescription', prescription_data, 200, "Smart prescription analysis")
+        
+        if result and isinstance(result, dict):
+            expected_fields = ['drug_interactions', 'allergy_alerts', 'dose_recommendations', 'overall_safety_score']
+            missing_fields = [field for field in expected_fields if field not in result]
+            
+            if missing_fields:
+                self.log(f"❌ Missing expected fields in prescription analysis: {missing_fields}")
+                return False
+            else:
+                self.log(f"✅ Prescription analysis contains all expected fields")
+                return True
+        
+        return False
+    
+    def test_health_check(self):
+        """Test API health check"""
+        self.log("\n=== TESTING HEALTH CHECK ===")
+        result = self.test_endpoint('GET', '/', None, 200, "API health check")
+        return bool(result)
+    
+    def run_all_tests(self):
+        """Run all backend API tests"""
+        self.log("🚀 Starting MediScribe AI Backend API Tests")
+        self.log(f"Base URL: {BASE_URL}")
+        
+        test_results = {}
+        
+        # Health check first
+        test_results['health_check'] = self.test_health_check()
+        
+        # Authentication flow
+        test_results['auth_flow'] = self.test_auth_flow()
+        if not test_results['auth_flow']:
+            self.log("❌ Authentication failed - stopping tests")
+            return test_results
+        
+        # Authenticated endpoints
+        test_results['user_info'] = self.test_user_info()
+        test_results['dashboard'] = self.test_dashboard()
+        test_results['patient_management'] = self.test_patient_management()
+        test_results['consultation_management'] = self.test_consultation_management()
+        
+        # AI endpoints
+        test_results['ai_clinical_record'] = self.test_ai_clinical_record()
+        test_results['ai_smart_prescription'] = self.test_ai_smart_prescription()
+        
+        return test_results
+
+def main():
+    tester = APITester()
+    results = tester.run_all_tests()
+    
+    print("\n" + "="*60)
+    print("📊 FINAL TEST RESULTS")
+    print("="*60)
+    
+    passed = 0
+    total = len(results)
+    
+    for test_name, result in results.items():
+        status = "✅ PASS" if result else "❌ FAIL"
+        print(f"{test_name.replace('_', ' ').title()}: {status}")
+        if result:
+            passed += 1
+    
+    print(f"\nOverall: {passed}/{total} tests passed")
+    
+    if passed == total:
+        print("🎉 All tests passed!")
+        return 0
+    else:
+        print("⚠️  Some tests failed - check logs above")
+        return 1
+
+if __name__ == "__main__":
+    sys.exit(main())
