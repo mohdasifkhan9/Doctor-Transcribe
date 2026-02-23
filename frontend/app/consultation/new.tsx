@@ -57,7 +57,11 @@ export default function NewConsultationScreen() {
   const fetchPatients = async () => {
     try {
       const res = await apiFetch('/api/patients');
-      if (res.ok) setPatients(await res.json());
+      if (res.ok) {
+        const data = await res.json();
+        // Handle both old array format and new paginated format
+        setPatients(Array.isArray(data) ? data : (data.data || []));
+      }
     } catch (e) { console.error(e); }
   };
 
