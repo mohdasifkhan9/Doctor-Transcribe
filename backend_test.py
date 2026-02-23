@@ -210,22 +210,26 @@ class APITester:
         if not list_result:
             return False
             
-        # Create a new consultation
-        consultation_data = {
-            "patient_id": self.patient_id,
-            "language": "en",
-            "consent_given": True
-        }
+        # Create multiple consultations for pagination testing
+        consultation_count = 15  # Create enough for pagination
         
-        create_result = self.test_endpoint('POST', '/consultations', consultation_data, 200, "Create new consultation")
-        if not create_result or not isinstance(create_result, dict):
-            return False
+        for i in range(consultation_count):
+            consultation_data = {
+                "patient_id": self.patient_id,
+                "language": "en",
+                "consent_given": True
+            }
             
-        # Extract consultation_id for future tests
-        self.consultation_id = create_result.get('consultation_id')
-        if not self.consultation_id:
-            self.log("❌ No consultation_id in response")
-            return False
+            create_result = self.test_endpoint('POST', '/consultations', consultation_data, 200, f"Create consultation {i+1}")
+            if not create_result or not isinstance(create_result, dict):
+                return False
+                
+            # Store first consultation_id for future tests
+            if i == 0:
+                self.consultation_id = create_result.get('consultation_id')
+                if not self.consultation_id:
+                    self.log("❌ No consultation_id in response")
+                    return False
             
         # Get specific consultation
         get_result = self.test_endpoint('GET', f'/consultations/{self.consultation_id}', None, 200, "Get consultation details")
