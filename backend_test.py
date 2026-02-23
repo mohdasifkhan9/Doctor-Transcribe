@@ -256,6 +256,108 @@ class APITester:
             clinical_record = result['clinical_record']
             expected_fields = ['chief_complaint', 'diagnosis', 'differential_diagnoses', 'severity', 'red_flags']
             missing_fields = [field for field in expected_fields if field not in clinical_record]
+    
+    def test_paginated_patients(self):
+        """Test paginated patients API endpoints specifically"""
+        self.log("\n=== TESTING PAGINATED PATIENTS API ===")
+        
+        # Test page 1 with limit 5
+        result1 = self.test_endpoint('GET', '/patients?page=1&limit=5', None, 200, "Get patients page 1, limit 5")
+        if not result1:
+            return False
+            
+        # Validate pagination structure
+        if not self.validate_pagination_response(result1, "patients page 1"):
+            return False
+            
+        # Test page 2 with limit 5
+        result2 = self.test_endpoint('GET', '/patients?page=2&limit=5', None, 200, "Get patients page 2, limit 5")
+        if not result2:
+            return False
+            
+        if not self.validate_pagination_response(result2, "patients page 2"):
+            return False
+            
+        # Test search functionality
+        search_result = self.test_endpoint('GET', '/patients?search=John', None, 200, "Search patients with 'John'")
+        if not search_result:
+            return False
+            
+        if not self.validate_pagination_response(search_result, "patients search"):
+            return False
+            
+        # Verify search actually filters results
+        if isinstance(search_result.get('data'), list):
+            for patient in search_result['data']:
+                if 'John' not in patient.get('name', '') and 'John' not in patient.get('phone', ''):
+                    self.log(f"❌ Search result contains non-matching patient: {patient.get('name')}")
+                    return False
+            self.log(f"✅ Search filtering working correctly - found {len(search_result['data'])} matching patients")
+        
+        return True
+    
+    def test_paginated_consultations(self):
+        """Test paginated consultations API endpoints specifically"""
+        self.log("\n=== TESTING PAGINATED CONSULTATIONS API ===")
+        
+        # Test page 1 with limit 10
+        result1 = self.test_endpoint('GET', '/consultations?page=1&limit=10', None, 200, "Get consultations page 1, limit 10")
+        if not result1:
+            return False
+            
+        # Validate pagination structure  
+        if not self.validate_pagination_response(result1, "consultations page 1"):
+            return False
+            
+        # Test page 2 with limit 10
+        result2 = self.test_endpoint('GET', '/consultations?page=2&limit=10', None, 200, "Get consultations page 2, limit 10")
+        if not result2:
+            return False
+            
+        if not self.validate_pagination_response(result2, "consultations page 2"):
+            return False
+            
+        return True
+    
+    def validate_pagination_response(self, response, context):
+        """Validate that response has correct pagination structure"""
+        if not isinstance(response, dict):
+            self.log(f"❌ {context}: Response is not a dictionary")
+            return False
+            
+        # Check for required fields
+        if 'data' not in response:
+            self.log(f"❌ {context}: Missing 'data' field")
+            return False
+            
+        if 'pagination' not in response:
+            self.log(f"❌ {context}: Missing 'pagination' field")
+            return False
+            
+        # Validate data field
+        if not isinstance(response['data'], list):
+            self.log(f"❌ {context}: 'data' field is not a list")
+            return False
+            
+        # Validate pagination object
+        pagination = response['pagination']
+        required_pagination_fields = ['page', 'limit', 'total', 'pages']
+        
+        for field in required_pagination_fields:
+            if field not in pagination:
+                self.log(f"❌ {context}: Missing '{field}' in pagination object")
+                return False
+                
+        # Validate pagination field types
+        for field in ['page', 'limit', 'total', 'pages']:
+            if not isinstance(pagination[field], int):
+                self.log(f"❌ {context}: '{field}' should be an integer, got {type(pagination[field])}")
+                return False
+                
+        self.log(f"✅ {context}: Pagination structure is valid - page: {pagination['page']}, limit: {pagination['limit']}, total: {pagination['total']}, pages: {pagination['pages']}")
+        self.log(f"✅ {context}: Returned {len(response['data'])} items")
+        
+        return True
             
             if missing_fields:
                 self.log(f"❌ Missing expected fields in clinical record: {missing_fields}")
