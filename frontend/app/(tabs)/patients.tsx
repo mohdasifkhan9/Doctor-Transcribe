@@ -12,21 +12,54 @@ export default function PatientsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const fetchPatients = async () => {
+  const fetchPatients = async (pageNum: number = 1, searchQuery: string = '') => {
     try {
-      const res = await apiFetch('/api/patients');
-      if (res.ok) setPatients(await res.json());
+      const params = new URLSearchParams({ page: pageNum.toString(), limit: '20' });
+      if (searchQuery) params.append('search', searchQuery);
+      const res = await apiFetch(`/api/patients?${params}`);
+      if (res.ok) {
+        const data = await res.json();
+        // Handle both old array format and new paginated format
+        const patientList = Array.isArray(data) ? data : (data.data || []);
+        const pagination = data.pagination;
+        
+        if (pageNum === 1) {
+          setPatients(patientList);
+        } else {
+          setPatients(prev => [...prev, ...patientList]);
+        }
+        
+        if (pagination) {
+          setHasMore(pageNum < pagination.pages);
+        } else {
+          setHasMore(false);
+        }
+      }
     } catch (e) { console.error(e); }
-    finally { setLoading(false); setRefreshing(false); }
+    finally { setLoading(false); setRefreshing(false); setLoadingMore(false); }
   };
 
-  useEffect(() => { fetchPatients(); }, []);
+  useEffect(() => { fetchPatients(1, search); }, []);
 
-  const filtered = patients.filter(p =>
-    p.name.toLowerCase().includes(search.toLowerCase()) ||
-    (p.phone && p.phone.includes(search))
-  );
+  const handleSearch = (text: string) => {
+    setSearch(text);
+    setPage(1);
+    setLoading(true);
+    fetchPatients(1, text);
+  };
+
+  const loadMore = () => {
+    if (!loadingMore && hasMore) {
+      setLoadingMore(true);
+      const nextPage = page + 1;
+      setPage(nextPage);
+      fetchPatients(nextPage, search);
+    }
+  };
 
   const renderPatient = ({ item }: any) => (
     <TouchableOpacity
