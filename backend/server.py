@@ -885,6 +885,292 @@ async def get_dashboard_stats(request: Request):
         "doctor_name": user["name"]
     }
 
+# ============ ADVANCED AI ROUTES ============
+
+@api_router.post("/ai/transcribe-advanced")
+async def transcribe_audio_advanced(
+    request: Request, 
+    audio: UploadFile = File(...), 
+    language: str = Form("en"),
+    detect_speakers: bool = Form(False),
+    detect_emotions: bool = Form(False)
+):
+    """Advanced transcription with speaker identification, emotion detection, and language detection"""
+    await get_current_user(request)
+    try:
+        from emergentintegrations.llm.openai import OpenAISpeechToText
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        stt = OpenAISpeechToText(api_key=EMERGENT_LLM_KEY)
+
+        # Save uploaded audio to temp file
+        audio_content = await audio.read()
+        suffix = ".webm"
+        if audio.filename:
+            suffix = Path(audio.filename).suffix or ".webm"
+
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            tmp.write(audio_content)
+            tmp_path = tmp.name
+
+        # Transcribe audio
+        with open(tmp_path, "rb") as audio_file:
+            response = await stt.transcribe(
+                file=audio_file,
+                model="whisper-1",
+                response_format="verbose_json",
+                language=language if language != "auto" else None
+            )
+
+        os.unlink(tmp_path)
+        
+        transcript_text = response.text
+        detected_language = getattr(response, 'language', language)
+        
+        # If advanced features requested, use AI to analyze
+        if detect_speakers or detect_emotions:
+            chat = LlmChat(
+                api_key=EMERGENT_LLM_KEY,
+                session_id=f"advanced_transcribe_{uuid.uuid4().hex[:8]}",
+                system_message="""You are an expert at analyzing medical conversations. Given a transcript, identify speakers (doctor vs patient) and detect emotional states.
+
+Return ONLY valid JSON with this structure:
+{
+    "segments": [
+        {
+            "speaker": "doctor" or "patient" or "unknown",
+            "text": "the spoken text segment",
+            "emotion": "neutral" or "pain" or "stress" or "anxiety" or "calm" or "confusion" or "distress",
+            "emotion_confidence": 0.0 to 1.0
+        }
+    ],
+    "detected_languages": ["en"],
+    "dominant_emotion": "neutral",
+    "emotion_summary": {
+        "pain_indicators": 0,
+        "stress_level": "low" or "moderate" or "high",
+        "patient_distress": false
+    }
+}
+
+RULES:
+- Split the transcript into logical conversation segments
+- Doctor segments typically contain questions, medical terms, examination findings, prescriptions
+- Patient segments typically contain symptoms, pain descriptions, concerns, answers
+- Detect emotions based on language patterns, word choice, and context
+- Pain: mentions of hurt, ache, pain, discomfort, suffering
+- Stress: rushed speech, worry, concern, tension
+- Anxiety: nervous patterns, fear, worry about outcomes
+- Distress: severe emotional state, crying, extreme worry
+- Calm: measured responses, stable emotional state
+- Confusion: uncertainty, questions, lack of understanding"""
+            ).with_model("openai", "gpt-4.1")
+
+            analysis_prompt = f"""Analyze this medical conversation transcript:
+
+{transcript_text}
+
+Identify speakers (doctor vs patient) and detect emotional states for each segment. Return the JSON analysis."""
+
+            analysis_response = await chat.send_message(UserMessage(text=analysis_prompt))
+            analysis_text = analysis_response.strip()
+            
+            if analysis_text.startswith("```"):
+                analysis_text = analysis_text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+            
+            try:
+                analysis = json.loads(analysis_text)
+                return {
+                    "transcript": transcript_text,
+                    "segments": analysis.get("segments", []),
+                    "detected_language": detected_language,
+                    "detected_languages": analysis.get("detected_languages", [detected_language]),
+                    "dominant_emotion": analysis.get("dominant_emotion", "neutral"),
+                    "emotion_summary": analysis.get("emotion_summary", {})
+                }
+            except json.JSONDecodeError:
+                logger.warning("Failed to parse advanced analysis, returning basic transcript")
+        
+        # Return basic transcription if advanced features not requested
+        return {
+            "transcript": transcript_text,
+            "detected_language": detected_language,
+            "detected_languages": [detected_language] if detected_language else [],
+            "segments": [{
+                "speaker": "unknown",
+                "text": transcript_text,
+                "emotion": "neutral"
+            }]
+        }
+        
+    except Exception as e:
+        logger.error(f"Advanced transcription error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Advanced transcription failed: {str(e)}")
+
+
+@api_router.post("/ai/analyze-emotions")
+async def analyze_emotions(request: Request):
+    """Analyze emotions from transcript text using AI"""
+    await get_current_user(request)
+    body = await request.json()
+    text = body.get("text", "")
+    
+    if not text:
+        raise HTTPException(status_code=400, detail="Text is required")
+    
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"emotion_{uuid.uuid4().hex[:8]}",
+            system_message="""You are an expert at detecting emotions in medical conversations. Analyze the text and identify emotional indicators.
+
+Return ONLY valid JSON:
+{
+    "emotions": [
+        {"type": "pain", "confidence": 0.8, "indicators": ["mentions severe pain", "describes discomfort"]},
+        {"type": "anxiety", "confidence": 0.6, "indicators": ["worried about outcome"]}
+    ],
+    "dominant_emotion": "pain",
+    "stress_level": "moderate",
+    "patient_distress": true,
+    "requires_attention": true,
+    "summary": "Patient shows signs of physical discomfort and moderate anxiety"
+}
+
+Emotion types: neutral, pain, stress, anxiety, calm, confusion, distress, fear, frustration, relief"""
+        ).with_model("openai", "gpt-4.1")
+        
+        response = await chat.send_message(UserMessage(text=f"Analyze emotions in this text:\n\n{text}"))
+        response_text = response.strip()
+        
+        if response_text.startswith("```"):
+            response_text = response_text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        
+        result = json.loads(response_text)
+        return result
+        
+    except json.JSONDecodeError:
+        return {
+            "emotions": [{"type": "neutral", "confidence": 0.5, "indicators": []}],
+            "dominant_emotion": "neutral",
+            "stress_level": "low",
+            "patient_distress": False,
+            "requires_attention": False,
+            "summary": "Unable to analyze emotions"
+        }
+    except Exception as e:
+        logger.error(f"Emotion analysis error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Emotion analysis failed: {str(e)}")
+
+
+@api_router.post("/ai/detect-language")
+async def detect_language(request: Request):
+    """Detect language from text"""
+    await get_current_user(request)
+    body = await request.json()
+    text = body.get("text", "")
+    
+    if not text:
+        raise HTTPException(status_code=400, detail="Text is required")
+    
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"lang_{uuid.uuid4().hex[:8]}",
+            system_message="""Detect the language(s) in the given text. Return ONLY valid JSON:
+{
+    "primary_language": "en",
+    "primary_language_name": "English",
+    "confidence": 0.95,
+    "detected_languages": [
+        {"code": "en", "name": "English", "percentage": 80},
+        {"code": "hi", "name": "Hindi", "percentage": 20}
+    ],
+    "is_multilingual": true
+}
+
+Language codes: en, hi, ta, te, kn, ml, bn, mr, gu, pa, or, es, fr, de, ar, zh, ja, ko, pt, ru"""
+        ).with_model("openai", "gpt-4.1")
+        
+        response = await chat.send_message(UserMessage(text=f"Detect language(s) in:\n\n{text}"))
+        response_text = response.strip()
+        
+        if response_text.startswith("```"):
+            response_text = response_text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        
+        return json.loads(response_text)
+        
+    except json.JSONDecodeError:
+        return {
+            "primary_language": "en",
+            "primary_language_name": "English",
+            "confidence": 0.5,
+            "detected_languages": [{"code": "en", "name": "English", "percentage": 100}],
+            "is_multilingual": False
+        }
+    except Exception as e:
+        logger.error(f"Language detection error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Language detection failed: {str(e)}")
+
+
+@api_router.post("/ai/identify-speakers")
+async def identify_speakers(request: Request):
+    """Identify speakers (doctor vs patient) in transcript"""
+    await get_current_user(request)
+    body = await request.json()
+    transcript = body.get("transcript", "")
+    
+    if not transcript:
+        raise HTTPException(status_code=400, detail="Transcript is required")
+    
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"speakers_{uuid.uuid4().hex[:8]}",
+            system_message="""You are an expert at analyzing medical conversations. Identify whether each segment was spoken by the doctor or patient.
+
+Return ONLY valid JSON:
+{
+    "segments": [
+        {"text": "segment text", "speaker": "doctor", "confidence": 0.9},
+        {"text": "segment text", "speaker": "patient", "confidence": 0.85}
+    ],
+    "speaker_ratio": {"doctor": 40, "patient": 60},
+    "conversation_flow": "normal"
+}
+
+RULES:
+- Doctor: questions, medical terms, diagnoses, prescriptions, examination instructions
+- Patient: symptoms, pain descriptions, concerns, answers to questions, personal history
+- Split text at natural conversation boundaries (sentences, questions, responses)
+- conversation_flow: "normal", "doctor_dominant", "patient_dominant", "unclear" """
+        ).with_model("openai", "gpt-4.1")
+        
+        response = await chat.send_message(UserMessage(text=f"Identify speakers in this transcript:\n\n{transcript}"))
+        response_text = response.strip()
+        
+        if response_text.startswith("```"):
+            response_text = response_text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        
+        return json.loads(response_text)
+        
+    except json.JSONDecodeError:
+        return {
+            "segments": [{"text": transcript, "speaker": "unknown", "confidence": 0.5}],
+            "speaker_ratio": {"doctor": 50, "patient": 50},
+            "conversation_flow": "unclear"
+        }
+    except Exception as e:
+        logger.error(f"Speaker identification error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Speaker identification failed: {str(e)}")
+
+
 # ============ HEALTH CHECK ============
 
 @api_router.get("/")
