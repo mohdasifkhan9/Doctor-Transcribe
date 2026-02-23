@@ -354,12 +354,44 @@ async def create_patient(data: PatientCreate, request: Request):
     return {k: v for k, v in patient_doc.items() if k != "_id"}
 
 @api_router.get("/patients")
-async def list_patients(request: Request):
+async def list_patients(
+    request: Request,
+    page: int = 1,
+    limit: int = 20,
+    search: Optional[str] = None
+):
     user = await get_current_user(request)
+    query = {"doctor_id": user["user_id"]}
+    
+    # Add search filter if provided
+    if search:
+        query["$or"] = [
+            {"name": {"$regex": search, "$options": "i"}},
+            {"phone": {"$regex": search, "$options": "i"}}
+        ]
+    
+    # Get total count for pagination
+    total = await db.patients.count_documents(query)
+    
+    # Calculate skip for pagination
+    skip = (page - 1) * limit
+    
+    # Fetch patients with pagination and field projection
     patients = await db.patients.find(
-        {"doctor_id": user["user_id"]}, {"_id": 0}
-    ).sort("created_at", -1).to_list(500)
-    return patients
+        query,
+        {"_id": 0, "patient_id": 1, "name": 1, "age": 1, "gender": 1, 
+         "phone": 1, "blood_group": 1, "allergies": 1, "consultation_count": 1, "created_at": 1}
+    ).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    return {
+        "data": patients,
+        "pagination": {
+            "page": page,
+            "limit": limit,
+            "total": total,
+            "pages": (total + limit - 1) // limit
+        }
+    }
 
 @api_router.get("/patients/{patient_id}")
 async def get_patient(patient_id: str, request: Request):
