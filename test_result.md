@@ -363,6 +363,9 @@ test_plan:
     - "Dashboard Statistics API"
     - "AI Clinical Record Generation"
     - "Smart Prescription Analysis"
+    - "Advanced AI Emotion Analysis"
+    - "Advanced AI Language Detection"
+    - "Advanced AI Speaker Identification"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
