@@ -10,7 +10,7 @@ import sys
 from datetime import datetime
 
 # Use the external URL from frontend .env
-BASE_URL = "https://doctor-link-1.preview.emergentagent.com/api"
+BASE_URL = "https://doctor-patient-app-4.preview.emergentagent.com/api"
 
 class APITester:
     def __init__(self):
