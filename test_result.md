@@ -378,11 +378,11 @@ frontend:
 
   - task: "New Consultation Flow"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/frontend/app/consultation/new.tsx"
-    stuck_count: 0
+    stuck_count: 1
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
@@ -390,6 +390,9 @@ frontend:
       - working: true
         agent: "main"
         comment: "UPGRADED - Implemented Advanced Consultation Interface with: Real-time Voice Waveform Visualizer (animated bars responding to recording state), AI-powered Emotion Detection badges, Speaker Identification (Doctor/Patient labels), Split-screen layout for live transcript and clinical notes, Language Detection labels, Offline Mode indicators with pending sync count"
+      - working: false
+        agent: "testing"
+        comment: "❌ CONSULTATION SETUP WORKING BUT RECORDING INTERFACE NOT LOADING - Tested complete flow: (1) ✅ Setup screen displays correctly with 'New Consultation' header, Online status badge, patient picker showing 'John Smith - 45y, Male', language selector defaulting to English, consent checkbox functional; (2) ✅ Patient selection and consent flow works perfectly; (3) ❌ 'Start Consultation' button clicks but does not navigate to the advanced recording interface. The app remains on setup screen instead of progressing to the recording step. This appears to be a navigation issue preventing access to the advanced interface with waveform visualizer, split-screen layout, and live transcript/notes panels."
 
   - task: "Consultation Detail Screen"
     implemented: true
