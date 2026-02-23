@@ -439,6 +439,10 @@ class APITester:
         test_results['patient_management'] = self.test_patient_management()
         test_results['consultation_management'] = self.test_consultation_management()
         
+        # NEW: Pagination-specific tests
+        test_results['paginated_patients'] = self.test_paginated_patients()
+        test_results['paginated_consultations'] = self.test_paginated_consultations()
+        
         # AI endpoints
         test_results['ai_clinical_record'] = self.test_ai_clinical_record()
         test_results['ai_smart_prescription'] = self.test_ai_smart_prescription()
