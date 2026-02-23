@@ -252,6 +252,15 @@ export default function NewConsultationScreen() {
         Alert.alert('Permission Required', 'Microphone access is needed to record consultations');
         return;
       }
+      
+      // Configure audio mode for iOS recording
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+        staysActiveInBackground: true,
+        shouldPlayInBackground: true,
+      } as AudioMode);
+      
       await recorder.prepareToRecordAsync();
       recorder.record();
       setIsRecording(true);
