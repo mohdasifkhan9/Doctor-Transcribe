@@ -125,29 +125,77 @@ class APITester:
         if not list_result:
             return False
             
-        # Create a new patient
-        patient_data = {
-            "name": "Sarah Johnson",
-            "age": 32,
-            "gender": "Female",
-            "phone": "+91 9876543210",
-            "blood_group": "A+",
-            "allergies": ["Aspirin", "Penicillin"]
-        }
+        # Create multiple patients for pagination testing
+        patients_data = [
+            {
+                "name": "Sarah Johnson",
+                "age": 32,
+                "gender": "Female",
+                "phone": "+91 9876543210",
+                "blood_group": "A+",
+                "allergies": ["Aspirin", "Penicillin"]
+            },
+            {
+                "name": "John Smith",
+                "age": 45,
+                "gender": "Male", 
+                "phone": "+91 9876543211",
+                "blood_group": "O+",
+                "allergies": []
+            },
+            {
+                "name": "Emily Davis",
+                "age": 28,
+                "gender": "Female",
+                "phone": "+91 9876543212", 
+                "blood_group": "B+",
+                "allergies": ["Nuts"]
+            },
+            {
+                "name": "Michael Brown",
+                "age": 55,
+                "gender": "Male",
+                "phone": "+91 9876543213",
+                "blood_group": "AB+", 
+                "allergies": []
+            },
+            {
+                "name": "Jessica Wilson",
+                "age": 35,
+                "gender": "Female",
+                "phone": "+91 9876543214",
+                "blood_group": "A-",
+                "allergies": ["Shellfish"]
+            },
+            {
+                "name": "David Johnson",
+                "age": 40,
+                "gender": "Male",
+                "phone": "+91 9876543215", 
+                "blood_group": "O-",
+                "allergies": []
+            }
+        ]
         
-        create_result = self.test_endpoint('POST', '/patients', patient_data, 200, "Create new patient")
-        if not create_result or not isinstance(create_result, dict):
-            return False
-            
-        # Extract patient_id for future tests
-        self.patient_id = create_result.get('patient_id')
-        if not self.patient_id:
-            self.log("❌ No patient_id in response")
-            return False
+        # Create all patients
+        for i, patient_data in enumerate(patients_data):
+            create_result = self.test_endpoint('POST', '/patients', patient_data, 200, f"Create patient {i+1}")
+            if not create_result or not isinstance(create_result, dict):
+                return False
+                
+            # Store first patient_id for future tests
+            if i == 0:
+                self.patient_id = create_result.get('patient_id')
+                if not self.patient_id:
+                    self.log("❌ No patient_id in response")
+                    return False
             
         # Get specific patient
         get_result = self.test_endpoint('GET', f'/patients/{self.patient_id}', None, 200, "Get patient details")
-        return bool(get_result)
+        if not get_result:
+            return False
+            
+        return True
     
     def test_consultation_management(self):
         """Test consultation CRUD operations"""
