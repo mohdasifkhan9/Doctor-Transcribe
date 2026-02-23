@@ -106,7 +106,10 @@ export default function ConsultationsScreen() {
           renderItem={renderItem}
           keyExtractor={item => item.consultation_id}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchConsultations(); }} tintColor={Colors.primary.main} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setPage(1); fetchConsultations(1); }} tintColor={Colors.primary.main} />}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: 20 }} color={Colors.primary.main} /> : null}
           ListEmptyComponent={
             <View style={styles.empty}>
               <Ionicons name="document-text-outline" size={48} color={Colors.text.tertiary} />
