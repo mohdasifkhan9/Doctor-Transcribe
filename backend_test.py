@@ -433,6 +433,108 @@ class APITester:
         
         return False
     
+    def test_ai_analyze_emotions(self):
+        """Test AI emotion analysis from transcript text"""
+        self.log("\n=== TESTING AI EMOTION ANALYSIS ===")
+        
+        emotion_data = {
+            "text": "Doctor, I've been having severe chest pain for 3 days. I'm very worried and scared. The pain is unbearable."
+        }
+        
+        result = self.test_endpoint('POST', '/ai/analyze-emotions', emotion_data, 200, "Analyze emotions from text")
+        
+        if result and isinstance(result, dict):
+            expected_fields = ['emotions', 'dominant_emotion', 'stress_level', 'patient_distress']
+            missing_fields = [field for field in expected_fields if field not in result]
+            
+            if missing_fields:
+                self.log(f"❌ Missing expected fields in emotion analysis: {missing_fields}")
+                return False
+            else:
+                # Validate emotions array structure
+                if 'emotions' in result and isinstance(result['emotions'], list) and len(result['emotions']) > 0:
+                    emotion = result['emotions'][0]
+                    emotion_fields = ['type', 'confidence', 'indicators']
+                    missing_emotion_fields = [f for f in emotion_fields if f not in emotion]
+                    if missing_emotion_fields:
+                        self.log(f"❌ Missing emotion fields: {missing_emotion_fields}")
+                        return False
+                
+                self.log(f"✅ Emotion analysis contains all expected fields and structure")
+                self.log(f"   Dominant emotion: {result.get('dominant_emotion', 'N/A')}")
+                self.log(f"   Stress level: {result.get('stress_level', 'N/A')}")
+                return True
+        
+        return False
+    
+    def test_ai_detect_language(self):
+        """Test AI language detection from text"""
+        self.log("\n=== TESTING AI LANGUAGE DETECTION ===")
+        
+        language_data = {
+            "text": "Hello doctor, I have been feeling unwell. मुझे बुखार है।"
+        }
+        
+        result = self.test_endpoint('POST', '/ai/detect-language', language_data, 200, "Detect language from text")
+        
+        if result and isinstance(result, dict):
+            expected_fields = ['primary_language', 'detected_languages', 'is_multilingual']
+            missing_fields = [field for field in expected_fields if field not in result]
+            
+            if missing_fields:
+                self.log(f"❌ Missing expected fields in language detection: {missing_fields}")
+                return False
+            else:
+                # Validate detected_languages array structure
+                if 'detected_languages' in result and isinstance(result['detected_languages'], list):
+                    if len(result['detected_languages']) > 0:
+                        lang = result['detected_languages'][0]
+                        lang_fields = ['code', 'name', 'percentage']
+                        missing_lang_fields = [f for f in lang_fields if f not in lang]
+                        if missing_lang_fields:
+                            self.log(f"❌ Missing language fields: {missing_lang_fields}")
+                            return False
+                
+                self.log(f"✅ Language detection contains all expected fields and structure")
+                self.log(f"   Primary language: {result.get('primary_language', 'N/A')}")
+                self.log(f"   Is multilingual: {result.get('is_multilingual', 'N/A')}")
+                return True
+        
+        return False
+    
+    def test_ai_identify_speakers(self):
+        """Test AI speaker identification in transcript"""
+        self.log("\n=== TESTING AI SPEAKER IDENTIFICATION ===")
+        
+        speaker_data = {
+            "transcript": "How long have you been experiencing this pain? About 3 days doctor. It started suddenly. Let me examine you. Does it hurt when I press here? Yes, that's very painful."
+        }
+        
+        result = self.test_endpoint('POST', '/ai/identify-speakers', speaker_data, 200, "Identify speakers in transcript")
+        
+        if result and isinstance(result, dict):
+            expected_fields = ['segments']
+            missing_fields = [field for field in expected_fields if field not in result]
+            
+            if missing_fields:
+                self.log(f"❌ Missing expected fields in speaker identification: {missing_fields}")
+                return False
+            else:
+                # Validate segments array structure
+                if 'segments' in result and isinstance(result['segments'], list) and len(result['segments']) > 0:
+                    segment = result['segments'][0]
+                    segment_fields = ['text', 'speaker']
+                    missing_segment_fields = [f for f in segment_fields if f not in segment]
+                    if missing_segment_fields:
+                        self.log(f"❌ Missing segment fields: {missing_segment_fields}")
+                        return False
+                
+                self.log(f"✅ Speaker identification contains all expected fields and structure")
+                self.log(f"   Number of segments: {len(result.get('segments', []))}")
+                return True
+        
+        return False
+    
     def test_health_check(self):
         """Test API health check"""
         self.log("\n=== TESTING HEALTH CHECK ===")
