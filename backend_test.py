@@ -358,6 +358,28 @@ class APITester:
         self.log(f"✅ {context}: Returned {len(response['data'])} items")
         
         return True
+    
+    def test_ai_clinical_record(self):
+        """Test AI clinical record generation"""
+        self.log("\n=== TESTING AI CLINICAL RECORD GENERATION ===")
+        
+        clinical_data = {
+            "transcript": "Patient complains of headache and fever for 2 days. Has taken paracetamol but no relief. Temperature is 101°F. Blood pressure is normal. Patient feels tired and has body aches. No nausea or vomiting. Appetite is reduced.",
+            "language": "en",
+            "patient_info": {
+                "name": "Sarah Johnson",
+                "age": 32,
+                "gender": "Female",
+                "allergies": ["Aspirin", "Penicillin"]
+            }
+        }
+        
+        result = self.test_endpoint('POST', '/ai/generate-clinical-record', clinical_data, 200, "Generate clinical record from transcript")
+        
+        if result and isinstance(result, dict) and 'clinical_record' in result:
+            clinical_record = result['clinical_record']
+            expected_fields = ['chief_complaint', 'diagnosis', 'differential_diagnoses', 'severity', 'red_flags']
+            missing_fields = [field for field in expected_fields if field not in clinical_record]
             
             if missing_fields:
                 self.log(f"❌ Missing expected fields in clinical record: {missing_fields}")
