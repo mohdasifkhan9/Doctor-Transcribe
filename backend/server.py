@@ -845,13 +845,36 @@ async def get_prescription(prescription_id: str, request: Request):
     return rx
 
 @api_router.get("/prescriptions")
-async def list_prescriptions(request: Request, patient_id: Optional[str] = None):
+async def list_prescriptions(
+    request: Request, 
+    patient_id: Optional[str] = None,
+    page: int = 1,
+    limit: int = 20
+):
+    """List prescriptions with pagination"""
     current_user = await get_current_user(request)
     query = {"doctor_id": current_user["user_id"]}
     if patient_id:
         query["patient_id"] = patient_id
-    prescriptions = await db.prescriptions.find(query, {"_id": 0}).sort("generated_at", -1).to_list(500)
-    return prescriptions
+    
+    # Get total count for pagination
+    total = await db.prescriptions.count_documents(query)
+    skip = (page - 1) * limit
+    
+    # Fetch paginated prescriptions
+    prescriptions = await db.prescriptions.find(
+        query, {"_id": 0}
+    ).sort("generated_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    return {
+        "data": prescriptions,
+        "pagination": {
+            "page": page,
+            "limit": limit,
+            "total": total,
+            "pages": (total + limit - 1) // limit if total > 0 else 1
+        }
+    }
 
 # ============ DASHBOARD ROUTES ============
 
